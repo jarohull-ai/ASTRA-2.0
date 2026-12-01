@@ -1,0 +1,6 @@
+/daemon/target/
+/ui/build/
+*.o
+*.moc
+.qmake.stash
+*.pkg.tar.*

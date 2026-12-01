@@ -1,0 +1,12 @@
+[Unit]
+Description=ASTRA 2.0 Unified System & Network Governance Daemon
+After=default.target network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/src/ASTRA-2.0/daemon/target/release/astrad
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

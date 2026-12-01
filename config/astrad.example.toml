@@ -1,0 +1,33 @@
+# ASTRA 2.0 unified daemon configuration
+# Copy to ~/.config/astra2/astrad.toml to customize.
+
+poll_interval_ms = 1000
+
+[guard]
+# Safe default: observe-only / manual Freeze via two-step confirmation.
+# Flip to true (or toggle from UI / socket RPC) to allow automatic SIGSTOP on RED state.
+auto_freeze = false
+confirm_ttl_secs = 30
+ram_yellow_pct = 75.0
+ram_red_pct = 88.0
+vram_yellow_pct = 80.0
+vram_red_pct = 92.0
+cpu_yellow_pct = 70.0
+ram_spike_mb_per_sec = 150.0
+immune_processes = ["astrad", "astramon", "superwhisper", "llama-server", "quickshell"]
+
+[paradox]
+enabled = true
+target = "8.8.8.8"
+tcp_port = 443
+probe_interval_secs = 5
+
+[l1]
+enabled = true
+endpoint = "http://127.0.0.1:18434/v1"
+model = "gemma-4-e4b"
+timeout_ms = 15000
+max_tokens = 512
+temperature = 0.2
+# Optional env var holding bearer token for local OpenAI-compatible server:
+api_key_env = "ASTRA_L1_API_KEY"

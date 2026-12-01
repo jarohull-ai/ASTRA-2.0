@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sentinel",
+    "crates/hud",
+    "crates/router",
+    "crates/memory",
+    "crates/l0",
+    "crates/dlp",
+    "crates/seed-sac-bin",
+    "crates/paradox-core",
+    "crates/astrad",
+]
+
+[workspace.package]
+version = "2.0.0-alpha"
+edition = "2021"
+license = "MIT"
