@@ -7,13 +7,14 @@
 **Native Linux telemetry dashboard, workload guard & network governance console.**
 
 [![CI](https://github.com/jarohull-ai/ASTRA-2.0/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jarohull-ai/ASTRA-2.0/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jarohull-ai/ASTRA-2.0?color=4fc3ff)](https://github.com/jarohull-ai/ASTRA-2.0/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-31f7a5.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/daemon-Rust%202021-orange.svg?logo=rust&logoColor=white)](daemon/Cargo.toml)
 [![Qt 6](https://img.shields.io/badge/UI-Qt%206%20Quick-41CD52.svg?logo=qt&logoColor=white)](ui/astramon.pro)
 [![Platform: Linux](https://img.shields.io/badge/platform-Linux%20%2F%20Omarchy-333333.svg?logo=linux&logoColor=white)](https://github.com/jarohull-ai/ASTRA-2.0/wiki)
 [![Wiki](https://img.shields.io/badge/docs-GitHub%20Wiki-4fc3ff.svg)](https://github.com/jarohull-ai/ASTRA-2.0/wiki)
 
-[Features](#features) · [Architecture](#architecture) · [Safety Model](#safety-model) · [Build & Run](#build--run) · [Shortcuts](#keyboard-shortcuts) · [Wiki](https://github.com/jarohull-ai/ASTRA-2.0/wiki)
+[Live Demo](#live-demo) · [Features](#features) · [Quick Install](#quick-install-prebuilt-release) · [Build from Source](#build-from-source) · [Roadmap](#roadmap) · [Contributing](#contributing--community) · [Wiki](https://github.com/jarohull-ai/ASTRA-2.0/wiki)
 
 </div>
 
@@ -28,6 +29,14 @@
 3. **[JFP Paradox](https://github.com/jarohull-ai/jfp-paradox)** — Rust network governance engine (`GovernorConstitution` + `Supervisor` + both `approve_action()` gates) with a tamper-evident SHA-256 proof chain.
 
 Instead of rewriting Rust safety engines into C++ or running three separate GUIs, ASTRA 2.0 runs **one background Rust daemon (`astrad`)** 24/7 and connects the **Qt Quick console (`astra2`)** over a user-only Unix socket (`$XDG_RUNTIME_DIR/astra.sock`, `0600`).
+
+---
+
+## Live Demo
+
+Real Qt Quick dashboard tour: live 1 Hz telemetry, SEED-SAC Guard transitioning `GREEN → YELLOW` under VRAM pressure, inline tile Edit Mode (`E`), and the slide-over **L1 Copilot** drawer (`C`) querying a local model through the DLP sanitizer.
+
+![ASTRA 2.0 interactive demo](docs/demo.gif)
 
 ---
 
@@ -81,7 +90,49 @@ Read more on the [Safety](https://github.com/jarohull-ai/ASTRA-2.0/wiki/Safety) 
 
 ---
 
-## Build & Run
+## Quick Install (Prebuilt Release)
+
+Prebuilt `x86_64` Linux binaries (`astrad` + `astra2`) are published on the [GitHub Releases](https://github.com/jarohull-ai/ASTRA-2.0/releases/latest) page.
+
+### Supported Systems
+
+| Distribution | Status | Runtime packages |
+| --- | --- | --- |
+| **Arch Linux / Omarchy** (`x86_64`) | Tested & prebuilt release target | `qt6-base qt6-declarative qt6-wayland qt6-svg iputils` |
+| **Ubuntu 24.04 LTS** (`x86_64`) | CI-verified build & tests | `qt6-base-dev qt6-declarative-dev qml6-module-qtquick*` |
+| **Other Linux (kernel 5.4+)** | Build from source | Rust toolchain + Qt 6 Quick + `pidfd` kernel support |
+
+### Install from Release Tarball (Arch / Omarchy)
+
+```bash
+# 1. Install Qt 6 runtime dependencies
+sudo pacman -S --needed qt6-base qt6-declarative qt6-wayland qt6-svg iputils
+
+# 2. Download the latest release tarball and verify checksum
+curl -LO https://github.com/jarohull-ai/ASTRA-2.0/releases/download/v2.0.0/astra-2.0.0-linux-x86_64.tar.gz
+curl -LO https://github.com/jarohull-ai/ASTRA-2.0/releases/download/v2.0.0/SHA256SUMS
+sha256sum -c SHA256SUMS
+
+# 3. Extract and install to ~/.local/bin
+tar -xzf astra-2.0.0-linux-x86_64.tar.gz
+cd astra-2.0.0-linux-x86_64
+install -Dm755 bin/astrad ~/.local/bin/astrad
+install -Dm755 bin/astra2 ~/.local/bin/astra2
+install -Dm644 config/astrad.example.toml ~/.config/astra2/astrad.toml
+
+# Optional: enable background daemon via systemd --user
+install -Dm644 systemd/astrad.service ~/.config/systemd/user/astrad.service
+systemctl --user daemon-reload && systemctl --user enable --now astrad.service
+
+# Launch the glass console
+~/.local/bin/astra2
+```
+
+Prefer an Arch package? A ready-to-build `PKGBUILD` is provided in [`ui/pkgbuild/PKGBUILD`](ui/pkgbuild/PKGBUILD) (`cd ui/pkgbuild && makepkg -si`).
+
+---
+
+## Build from Source
 
 ### Dependencies (Arch / Omarchy)
 ```bash
@@ -135,6 +186,24 @@ A ready-to-use `systemd --user` unit is included in [`systemd/astrad.service`](s
 | `Esc` | Close open drawers / help popup or exit edit mode |
 | `?` | Show keyboard shortcuts |
 | `Q` | Quit UI (disabled while typing or inside drawers) |
+
+---
+
+## Roadmap
+
+- **v2.0 (Current):** Unified `astrad` + `astra2`, live 1 Hz telemetry (CPU/RAM/AMD GPU+VRAM/Thermals/Disk/Net), observe-first SEED-SAC Guard (`pidfd`), JFP Paradox dry-run governance + SHA-256 proof chain, slide-over L1 Copilot + DLP + SQLite WAL log.
+- **v2.1:** NVIDIA (`NVML`) and Intel Xe GPU/VRAM telemetry backends, configurable Guard per-process policy rules, and AUR package publication.
+- **v2.2:** Historical telemetry sparklines from SQLite WAL, exportable Paradox audit bundles, and optional desktop notifications on `RED` pressure events.
+
+---
+
+## Contributing & Community
+
+Contributions, bug reports, and ideas are welcome!
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for local build/test commands, code guidelines, and safety invariants.
+- Pick up a starter task under [`good first issue`](https://github.com/jarohull-ai/ASTRA-2.0/labels/good%20first%20issue) or open an [Issue](https://github.com/jarohull-ai/ASTRA-2.0/issues).
+- Ask questions, share screenshots, or propose features in [GitHub Discussions](https://github.com/jarohull-ai/ASTRA-2.0/discussions).
 
 ---
 

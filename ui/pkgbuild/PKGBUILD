@@ -1,16 +1,27 @@
-pkgname=astramon
-pkgver=0.2.0
+pkgname=astra2
+pkgver=2.0.0
 pkgrel=1
-pkgdesc='Glass system telemetry dashboard'
-arch=('x86_64' 'aarch64')
+pkgdesc='Native Linux system monitor and process guard with a Qt Quick dashboard and Rust daemon'
+arch=('x86_64')
+url='https://github.com/jarohull-ai/ASTRA-2.0'
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-svg')
-makedepends=('gcc' 'make')
-build() { cd "$startdir/.."; sh bin/build; }
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-svg' 'iputils')
+makedepends=('rust' 'cargo' 'gcc' 'make')
+
+build() {
+  cd "$startdir/../.."
+  cargo build --release --manifest-path daemon/Cargo.toml -p astrad
+  (cd ui && sh bin/build)
+}
+
 package() {
- cd "$startdir/.."
- install -Dm755 build/astramon "$pkgdir/usr/bin/astramon"
- install -Dm644 pkgbuild/astramon.desktop "$pkgdir/usr/share/applications/astramon.desktop"
- install -Dm644 pkgbuild/astramon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/astramon.svg"
- install -Dm644 LICENSE "$pkgdir/usr/share/licenses/astramon/LICENSE"
+  cd "$startdir/../.."
+  install -Dm755 daemon/target/release/astrad "$pkgdir/usr/bin/astrad"
+  install -Dm755 ui/build/astra2 "$pkgdir/usr/bin/astra2"
+  install -Dm644 ui/pkgbuild/astra2.desktop "$pkgdir/usr/share/applications/astra2.desktop"
+  install -Dm644 ui/pkgbuild/astramon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/astra2.svg"
+  install -Dm644 config/astrad.example.toml "$pkgdir/usr/share/astra2/astrad.example.toml"
+  install -Dm644 systemd/astrad.service "$pkgdir/usr/lib/systemd/user/astrad.service"
+  sed -i 's|%h/.local/bin/astrad|/usr/bin/astrad|' "$pkgdir/usr/lib/systemd/user/astrad.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

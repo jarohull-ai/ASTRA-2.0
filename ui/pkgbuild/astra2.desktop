@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ASTRA 2.0
+Name[pl]=ASTRA 2.0
+Comment=Native Linux system monitor, process guard & network governance console
+Comment[pl]=Natywny monitor systemu Linux, strażnik procesów i konsola sieciowa
+Exec=astra2
+Icon=astra2
+Terminal=false
+Categories=System;Monitor;
+Keywords=system;monitor;cpu;gpu;ram;vram;guard;paradox;astra;
+StartupWMClass=astra2

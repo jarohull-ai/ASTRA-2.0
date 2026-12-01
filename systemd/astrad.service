@@ -4,7 +4,7 @@ After=default.target network-online.target
 
 [Service]
 Type=simple
-ExecStart=%h/src/ASTRA-2.0/daemon/target/release/astrad
+ExecStart=%h/.local/bin/astrad
 Restart=on-failure
 RestartSec=2
 
