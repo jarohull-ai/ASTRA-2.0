@@ -255,25 +255,63 @@ impl SharedState {
                 )
             })
             .collect();
+        let ram_pct = if snap.system.ram_total_bytes > 0 {
+            snap.system.ram_used_bytes as f64 / snap.system.ram_total_bytes as f64 * 100.0
+        } else {
+            0.0
+        };
+        let vram_pct = match (snap.system.vram_used_bytes, snap.system.vram_total_bytes) {
+            (Some(u), Some(t)) if t > 0 => Some(u as f64 / t as f64 * 100.0),
+            _ => None,
+        };
+        let mut guard_reasons = Vec::new();
+        if ram_pct >= f64::from(self.cfg.guard.ram_red_pct) {
+            guard_reasons.push(format!("RAM {:.1}% >= red {:.0}%", ram_pct, self.cfg.guard.ram_red_pct));
+        } else if ram_pct >= f64::from(self.cfg.guard.ram_yellow_pct) {
+            guard_reasons.push(format!("RAM {:.1}% >= warn {:.0}%", ram_pct, self.cfg.guard.ram_yellow_pct));
+        }
+        if let Some(vp) = vram_pct {
+            if vp >= f64::from(self.cfg.guard.vram_red_pct) {
+                guard_reasons.push(format!("VRAM {:.1}% >= red {:.0}%", vp, self.cfg.guard.vram_red_pct));
+            } else if vp >= f64::from(self.cfg.guard.vram_yellow_pct) {
+                guard_reasons.push(format!("VRAM {:.1}% >= warn {:.0}%", vp, self.cfg.guard.vram_yellow_pct));
+            }
+        }
+        if f64::from(snap.system.cpu_pct) >= f64::from(self.cfg.guard.cpu_yellow_pct) {
+            guard_reasons.push(format!("CPU {:.1}% >= warn {:.0}%", snap.system.cpu_pct, self.cfg.guard.cpu_yellow_pct));
+        }
+
         let context = format!(
-            "System: CPU {:.1}%, RAM {:.1}/{:.1} GiB, VRAM {:?}, Temp {:?}C, Disk I/O {:.1} MiB/s, Guard={} (auto_freeze={}), Paradox={} ({:.0}/100, icmp={:.1}ms, tcp={:?}ms, jitter={:.1}ms).\nTop processes: {}\nRecent events: {}\nUser question: {}",
+            "System: CPU {:.1}% (warn>={:.0}%), RAM {:.1}/{:.1} GiB ({:.1}%, warn>={:.0}%, red>={:.0}%), VRAM {} (warn>={:.0}%, red>={:.0}%), Temp {:.1}C, Disk I/O {:.1} MiB/s.\nGuard: state={} (auto_freeze={}), breached_thresholds=[{}].\nParadox: state={} ({:.0}/100, icmp={:.1}ms, tcp={:?}ms, jitter={:.1}ms, loss={:.1}%).\nTop processes: {}\nRecent events: {}\nUser question: {}",
             snap.system.cpu_pct,
+            self.cfg.guard.cpu_yellow_pct,
             snap.system.ram_used_bytes as f64 / 1_073_741_824.0,
             snap.system.ram_total_bytes as f64 / 1_073_741_824.0,
-            snap.system.vram_used_bytes.map(|u| format!(
-                "{:.1}/{:.1} GiB",
-                u as f64 / 1_073_741_824.0,
-                snap.system.vram_total_bytes.unwrap_or(0) as f64 / 1_073_741_824.0
-            )),
-            snap.system.temp_c,
+            ram_pct,
+            self.cfg.guard.ram_yellow_pct,
+            self.cfg.guard.ram_red_pct,
+            snap.system
+                .vram_used_bytes
+                .map(|u| format!(
+                    "{:.1}/{:.1} GiB ({:.1}%)",
+                    u as f64 / 1_073_741_824.0,
+                    snap.system.vram_total_bytes.unwrap_or(0) as f64 / 1_073_741_824.0,
+                    vram_pct.unwrap_or(0.0)
+                ))
+                .unwrap_or_else(|| "unavailable".to_owned()),
+            self.cfg.guard.vram_yellow_pct,
+            self.cfg.guard.vram_red_pct,
+            snap.system.temp_c.unwrap_or(0.0),
             snap.system.disk_io_mibs,
             snap.guard.state,
             snap.guard.auto_freeze,
+            if guard_reasons.is_empty() { "none".to_owned() } else { guard_reasons.join(", ") },
             snap.paradox.state,
             snap.paradox.score,
             snap.paradox.latency_ms,
             snap.paradox.tcp_latency_ms,
             snap.paradox.jitter_ms,
+            snap.paradox.loss_pct,
             if top_procs.is_empty() { "none".to_owned() } else { top_procs.join("; ") },
             if recent_ev.is_empty() { "none".to_owned() } else { recent_ev.join("; ") },
             prompt

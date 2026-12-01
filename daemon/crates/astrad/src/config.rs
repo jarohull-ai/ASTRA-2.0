@@ -238,6 +238,10 @@ impl AstraConfig {
             temperature: self.l1.temperature,
             timeout: std::time::Duration::from_millis(self.l1.timeout_ms),
             api_key,
+            system_prompt: Some(
+                "You are ASTRA 2.0's local Linux telemetry assistant. Answer the user's question directly and concisely (1-3 short sentences) in the same language as the user's question, using ONLY the supplied telemetry, thresholds, top processes, Paradox status, and recent events. When Guard is yellow or red, explicitly state which metric crossed its threshold (VRAM, RAM, or CPU). Never invent PIDs, processes, or metrics, and never claim to have executed any action."
+                    .to_owned(),
+            ),
         }
     }
 }

@@ -108,10 +108,10 @@ Drawer {
             Layout.fillHeight: true
             spacing: 10
 
-            // Quick-ask chips
+            // Quick-ask chips (custom glass pills so Material Button insets never clip text)
             Flow {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 8
 
                 Repeater {
                     model: [
@@ -119,13 +119,38 @@ Drawer {
                         { label: qsTr("Paradox network"), q: qsTr("Summarize JFP Paradox network health, latency and jitter.") },
                         { label: qsTr("CPU / Temp"), q: qsTr("Analyze current CPU usage, thermals and disk I/O.") }
                     ]
-                    Button {
+                    Rectangle {
+                        id: chip
                         required property var modelData
-                        text: modelData.label
-                        font.pixelSize: 11
+                        readonly property bool enabledChip: daemon.connected && !daemon.l1Busy
+                        implicitWidth: chipLbl.implicitWidth + 22
                         implicitHeight: 28
-                        enabled: daemon.connected && !daemon.l1Busy
-                        onClicked: daemon.askL1(modelData.q)
+                        radius: 14
+                        opacity: enabledChip ? 1.0 : 0.45
+                        color: chipArea.containsMouse && enabledChip
+                            ? Qt.rgba(drawer.accent.r, drawer.accent.g, drawer.accent.b, 0.22)
+                            : Qt.rgba(0.14, 0.22, 0.27, 0.90)
+                        border.color: chipArea.containsMouse && enabledChip
+                            ? drawer.accent
+                            : "#35515e"
+                        border.width: 1
+
+                        Text {
+                            id: chipLbl
+                            anchors.centerIn: parent
+                            text: chip.modelData.label
+                            color: "#e6f5fa"
+                            font.pixelSize: 11
+                        }
+
+                        MouseArea {
+                            id: chipArea
+                            anchors.fill: parent
+                            enabled: chip.enabledChip
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: daemon.askL1(chip.modelData.q)
+                        }
                     }
                 }
             }
@@ -282,7 +307,13 @@ Drawer {
                 }
                 Button {
                     text: qsTr("Refresh")
-                    implicitHeight: 28
+                    topInset: 0
+                    bottomInset: 0
+                    topPadding: 5
+                    bottomPadding: 5
+                    leftPadding: 14
+                    rightPadding: 14
+                    implicitHeight: 30
                     enabled: daemon.connected
                     onClicked: daemon.fetchEvents(40)
                 }
