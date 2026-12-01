@@ -189,6 +189,31 @@ private slots:
                                                                              {"error", ""}}}})
                                         .toJson(QJsonDocument::Compact) +
                                     "\n");
+                    } else if (cmd == "ask_l1") {
+                        peer->write(QJsonDocument(QJsonObject{
+                                                      {"type", "response"},
+                                                      {"id", id},
+                                                      {"ok", true},
+                                                      {"result",
+                                                       QJsonObject{{"answer", "Przyczyna: RAM w normie."},
+                                                                   {"model", "gemma-4-e4b"},
+                                                                   {"dlp_redactions", 1},
+                                                                   {"dlp_rules", QJsonArray{"GitHub Token"}}}}})
+                                        .toJson(QJsonDocument::Compact) +
+                                    "\n");
+                    } else if (cmd == "recent_events") {
+                        peer->write(QJsonDocument(QJsonObject{
+                                                      {"type", "response"},
+                                                      {"id", id},
+                                                      {"ok", true},
+                                                      {"result",
+                                                       QJsonArray{QJsonObject{
+                                                           {"id", 1},
+                                                           {"timestamp", 1796100000000.0},
+                                                           {"event_type", "DLP_REDACTION_APPLIED"},
+                                                           {"details", "redacted 1 item"}}}}})
+                                        .toJson(QJsonDocument::Compact) +
+                                    "\n");
                     }
                     peer->flush();
                 }
@@ -202,8 +227,21 @@ private slots:
         client.verifyChain();
         QTRY_COMPARE_WITH_TIMEOUT(client.chainCheck()["checked"].toBool(), true, 1500);
         QCOMPARE(client.chainCheck()["valid"].toBool(), true);
+
+        client.askL1("Check my RAM");
+        QTRY_COMPARE_WITH_TIMEOUT(client.l1Busy(), false, 1500);
+        QCOMPARE(client.l1Messages().size(), 2);
+        QCOMPARE(client.l1Messages().last().toMap()["dlp_redactions"].toInt(), 1);
+
+        client.fetchEvents(10);
+        QTRY_COMPARE_WITH_TIMEOUT(client.events().size(), 1, 1500);
+        QCOMPARE(client.events().first().toMap()["event_type"].toString(),
+                 QString("DLP_REDACTION_APPLIED"));
+
         QVERIFY(receivedCmds.contains("subscribe"));
         QVERIFY(receivedCmds.contains("verify_chain"));
+        QVERIFY(receivedCmds.contains("ask_l1"));
+        QVERIFY(receivedCmds.contains("recent_events"));
     }
 
     void realWindow() {

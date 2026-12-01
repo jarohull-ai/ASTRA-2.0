@@ -1,5 +1,6 @@
 #include "daemonclient.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -63,6 +64,7 @@ DaemonClient::DaemonClient(QObject *parent, const QString &socketPath, const QSt
         {"history", QVariantList{}},
         {"latency_history", QVariantList{}},
     };
+    m_l1 = {{"enabled", false}, {"endpoint", ""}, {"model", ""}};
     m_chainCheck = {{"checked", false}, {"valid", true}, {"entries", 0}, {"error", ""}};
 
     m_themeDebounce.setSingleShot(true);
@@ -170,10 +172,23 @@ void DaemonClient::handleMessage(const QJsonObject &obj) {
     const qint64 id = obj.value("id").toInteger(-1);
     const QString tag = m_pendingTags.take(id);
     const bool ok = obj.value("ok").toBool();
-    const QJsonObject res = obj.value("result").toObject();
+    const QJsonValue resVal = obj.value("result");
+    const QJsonObject res = resVal.toObject();
 
     if (!ok) {
-        setNotice(obj.value("error").toString(tr("Command failed")), true);
+        const QString err = obj.value("error").toString(tr("Command failed"));
+        if (tag == "ask_l1") {
+            m_l1Busy = false;
+            m_l1Messages.append(QVariantMap{
+                {"role", "error"},
+                {"text", err},
+                {"ts", QDateTime::currentDateTime().toString("HH:mm:ss")},
+                {"dlp_redactions", 0},
+                {"dlp_rules", QStringList{}},
+            });
+            emit l1Changed();
+        }
+        setNotice(err, true);
         return;
     }
 
@@ -190,6 +205,31 @@ void DaemonClient::handleMessage(const QJsonObject &obj) {
                       false);
         else
             setNotice(tr("Proof chain error: %1").arg(res.value("error").toString()), true);
+    } else if (tag == "ask_l1") {
+        m_l1Busy = false;
+        QStringList rules;
+        for (const auto &r : res.value("dlp_rules").toArray())
+            rules << r.toString();
+        m_l1Messages.append(QVariantMap{
+            {"role", "assistant"},
+            {"text", res.value("answer").toString()},
+            {"model", res.value("model").toString()},
+            {"dlp_redactions", res.value("dlp_redactions").toInt(0)},
+            {"dlp_rules", rules},
+            {"ts", QDateTime::currentDateTime().toString("HH:mm:ss")},
+        });
+        emit l1Changed();
+    } else if (tag == "recent_events") {
+        m_events.clear();
+        for (const auto &item : resVal.toArray()) {
+            const auto ev = item.toObject();
+            const qint64 tsMs = ev.value("timestamp").toInteger(0);
+            QVariantMap row = ev.toVariantMap();
+            row["time_str"] =
+                tsMs > 0 ? QDateTime::fromMSecsSinceEpoch(tsMs).toString("MM-dd HH:mm:ss") : QString();
+            m_events.append(row);
+        }
+        emit eventsChanged();
     } else if (tag == "confirm_action") {
         setNotice(res.value("message").toString(tr("Action executed")), false);
     } else if (tag == "thaw_all") {
@@ -209,6 +249,8 @@ void DaemonClient::ingestSnapshot(const QJsonObject &snap, bool appendHistory) {
     m_lastSystem = snap.value("system").toObject();
     m_guard = snap.value("guard").toObject().toVariantMap();
     m_paradox = snap.value("paradox").toObject().toVariantMap();
+    if (snap.contains("l1"))
+        m_l1 = snap.value("l1").toObject().toVariantMap();
     rebuildCards(appendHistory);
     emit changed();
 }
@@ -311,6 +353,37 @@ void DaemonClient::setParadoxTarget(const QString &host) {
 
 void DaemonClient::verifyChain() {
     sendCommand("verify_chain", {{"cmd", "verify_chain"}});
+}
+
+void DaemonClient::askL1(const QString &prompt) {
+    const QString trimmed = prompt.trimmed();
+    if (trimmed.isEmpty() || m_l1Busy)
+        return;
+    m_l1Messages.append(QVariantMap{
+        {"role", "user"},
+        {"text", trimmed},
+        {"ts", QDateTime::currentDateTime().toString("HH:mm:ss")},
+        {"dlp_redactions", 0},
+        {"dlp_rules", QStringList{}},
+    });
+    m_l1Busy = true;
+    emit l1Changed();
+    sendCommand("ask_l1", {{"cmd", "ask_l1"}, {"prompt", trimmed}});
+    if (m_socket.state() != QLocalSocket::ConnectedState) {
+        m_l1Busy = false;
+        emit l1Changed();
+    }
+}
+
+void DaemonClient::clearChat() {
+    if (m_l1Messages.isEmpty())
+        return;
+    m_l1Messages.clear();
+    emit l1Changed();
+}
+
+void DaemonClient::fetchEvents(int limit) {
+    sendCommand("recent_events", {{"cmd", "recent_events"}, {"limit", std::clamp(limit, 1, 200)}});
 }
 
 void DaemonClient::saveLayout() {

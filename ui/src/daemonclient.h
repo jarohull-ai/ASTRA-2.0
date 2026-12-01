@@ -23,6 +23,10 @@ class DaemonClient : public QObject {
     Q_PROPERTY(QString palette READ palette WRITE setPalette NOTIFY layoutChanged)
     Q_PROPERTY(QVariantMap guard READ guard NOTIFY changed)
     Q_PROPERTY(QVariantMap paradox READ paradox NOTIFY changed)
+    Q_PROPERTY(QVariantMap l1 READ l1 NOTIFY changed)
+    Q_PROPERTY(bool l1Busy READ l1Busy NOTIFY l1Changed)
+    Q_PROPERTY(QVariantList l1Messages READ l1Messages NOTIFY l1Changed)
+    Q_PROPERTY(QVariantList events READ events NOTIFY eventsChanged)
     Q_PROPERTY(QVariantMap chainCheck READ chainCheck NOTIFY chainCheckChanged)
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
     Q_PROPERTY(bool noticeError READ noticeError NOTIFY noticeChanged)
@@ -44,6 +48,10 @@ public:
     QString palette() const { return m_palette; }
     QVariantMap guard() const { return m_guard; }
     QVariantMap paradox() const { return m_paradox; }
+    QVariantMap l1() const { return m_l1; }
+    bool l1Busy() const { return m_l1Busy; }
+    QVariantList l1Messages() const { return m_l1Messages; }
+    QVariantList events() const { return m_events; }
     QVariantMap chainCheck() const { return m_chainCheck; }
     QString notice() const { return m_notice; }
     bool noticeError() const { return m_noticeError; }
@@ -67,6 +75,9 @@ public:
     Q_INVOKABLE void thawAll();
     Q_INVOKABLE void setParadoxTarget(const QString &host);
     Q_INVOKABLE void verifyChain();
+    Q_INVOKABLE void askL1(const QString &prompt);
+    Q_INVOKABLE void clearChat();
+    Q_INVOKABLE void fetchEvents(int limit = 30);
 
     // Direct ingestion helper (used by socket reader and unit tests).
     void ingestSnapshot(const QJsonObject &snap, bool appendHistory = true);
@@ -77,6 +88,8 @@ signals:
     void connectionChanged();
     void chainCheckChanged();
     void noticeChanged();
+    void l1Changed();
+    void eventsChanged();
 
 private:
     void connectToDaemon();
@@ -118,6 +131,10 @@ private:
     QMap<QString, QVariantList> m_history;
     QVariantMap m_guard;
     QVariantMap m_paradox;
+    QVariantMap m_l1;
+    bool m_l1Busy = false;
+    QVariantList m_l1Messages;
+    QVariantList m_events;
     QVariantMap m_chainCheck;
     QString m_notice;
     bool m_noticeError = false;

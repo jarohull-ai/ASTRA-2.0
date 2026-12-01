@@ -231,11 +231,32 @@ impl SharedState {
             return Err("prompt cannot be empty".to_owned());
         }
 
-        // Always attach concise live telemetry context, then run DLP redaction
-        // before anything leaves the process.
+        // Always attach concise live telemetry + top processes + recent SQLite events,
+        // then run DLP redaction before anything leaves the process.
         let snap = self.build_snapshot();
+        let top_procs: Vec<String> = snap
+            .guard
+            .top_processes
+            .iter()
+            .take(5)
+            .map(|p| {
+                format!(
+                    "{}(pid={}, rss={:.0}MiB, delta={:.1}MiB/s, frozen={})",
+                    p.name, p.pid, p.rss_mb, p.delta_mb_s, p.frozen
+                )
+            })
+            .collect();
+        let recent_ev: Vec<String> = read_recent_events(&self.events_db_path, 5)
+            .into_iter()
+            .map(|e| {
+                format!(
+                    "{}({:?}, {:?})",
+                    e.event_type, e.process_name, e.details
+                )
+            })
+            .collect();
         let context = format!(
-            "System: CPU {:.1}%, RAM {:.1}/{:.1} GiB, VRAM {:?}, Guard={}, Paradox={} ({:.0}/100, lat={:.1}ms, jitter={:.1}ms).\nUser question: {}",
+            "System: CPU {:.1}%, RAM {:.1}/{:.1} GiB, VRAM {:?}, Temp {:?}C, Disk I/O {:.1} MiB/s, Guard={} (auto_freeze={}), Paradox={} ({:.0}/100, icmp={:.1}ms, tcp={:?}ms, jitter={:.1}ms).\nTop processes: {}\nRecent events: {}\nUser question: {}",
             snap.system.cpu_pct,
             snap.system.ram_used_bytes as f64 / 1_073_741_824.0,
             snap.system.ram_total_bytes as f64 / 1_073_741_824.0,
@@ -244,11 +265,17 @@ impl SharedState {
                 u as f64 / 1_073_741_824.0,
                 snap.system.vram_total_bytes.unwrap_or(0) as f64 / 1_073_741_824.0
             )),
+            snap.system.temp_c,
+            snap.system.disk_io_mibs,
             snap.guard.state,
+            snap.guard.auto_freeze,
             snap.paradox.state,
             snap.paradox.score,
             snap.paradox.latency_ms,
+            snap.paradox.tcp_latency_ms,
             snap.paradox.jitter_ms,
+            if top_procs.is_empty() { "none".to_owned() } else { top_procs.join("; ") },
+            if recent_ev.is_empty() { "none".to_owned() } else { recent_ev.join("; ") },
             prompt
         );
 
