@@ -57,6 +57,8 @@ pub struct L1Settings {
     pub temperature: f32,
     /// Optional environment variable holding a bearer token for the local server.
     pub api_key_env: Option<String>,
+    /// Optional path to a file holding a bearer token (e.g. llama-server `--api-key-file`).
+    pub api_key_file: Option<PathBuf>,
 }
 
 impl Default for GuardSettings {
@@ -97,11 +99,12 @@ impl Default for L1Settings {
         Self {
             enabled: true,
             endpoint: "http://127.0.0.1:18434/v1".to_owned(),
-            model: "gemma-4-e4b".to_owned(),
-            timeout_ms: 15_000,
+            model: "gemma-4-E4B_q4_0-it".to_owned(),
+            timeout_ms: 30_000,
             max_tokens: 512,
             temperature: 0.2,
             api_key_env: Some("ASTRA_L1_API_KEY".to_owned()),
+            api_key_file: None,
         }
     }
 }
@@ -219,7 +222,15 @@ impl AstraConfig {
             .api_key_env
             .as_deref()
             .and_then(|var| env::var(var).ok())
-            .filter(|v| !v.trim().is_empty());
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| {
+                self.l1
+                    .api_key_file
+                    .as_deref()
+                    .and_then(|p| fs::read_to_string(p).ok())
+                    .map(|s| s.trim().to_owned())
+                    .filter(|v| !v.is_empty())
+            });
         router::l1_client::L1Config {
             endpoint: self.l1.endpoint.clone(),
             model: self.l1.model.clone(),
