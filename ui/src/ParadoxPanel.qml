@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// JFP PARADOX strip — same glass language as TelemetryTile.
+// JFP PARADOX strip — backed directly by Rust `jfp-paradox-core` inside `astrad`.
 Rectangle {
     id: panel
     property var s: ({})
+    property var chainCheck: ({})
     property color accent: "#31f7a5"
     property real glass: 0.83
 
@@ -13,7 +14,7 @@ Rectangle {
     readonly property color healthColor: "#6be38b"
     readonly property color latencyColor: "#4fc3ff"
     readonly property real latencyCeiling: {
-        var l = s.latencyHistory || []
+        var l = s.latency_history || []
         var m = 0
         for (var i = 0; i < l.length; i++)
             m = Math.max(m, l[i])
@@ -29,10 +30,9 @@ Rectangle {
     border.width: 1
     clip: true
 
-    // Depend on i18n.language so decimal separators update immediately on switch.
     function fmt(v, p) {
         void i18n.language
-        return v === undefined ? "—" : Number(v).toLocaleString(Qt.locale(), "f", p)
+        return (v === undefined || v === null) ? "—" : Number(v).toLocaleString(Qt.locale(), "f", p)
     }
 
     function breachLabel(code) {
@@ -55,6 +55,31 @@ Rectangle {
         for (var i = 0; i < list.length; i++)
             out.push(breachLabel(list[i]))
         return out.join(", ")
+    }
+
+    function supervisorLine() {
+        void i18n.language
+        if (!panel.ready)
+            return ""
+        if (panel.s.action) {
+            var approved = panel.s.governor_approved && panel.s.supervisor_approved
+            if (!approved) {
+                return qsTr("Supervisor %1 → %2 · blocked by %3")
+                    .arg(panel.s.level)
+                    .arg(panel.s.action)
+                    .arg(panel.s.approval_reason || qsTr("policy gate"))
+            }
+            var streakTxt = panel.s.armed
+                ? qsTr("streak %1/3 — armed").arg(panel.s.streak)
+                : qsTr("streak %1/3").arg(panel.s.streak)
+            return qsTr("Supervisor %1 → %2 · %3 · not executed (dry run)")
+                .arg(panel.s.level)
+                .arg(panel.s.action)
+                .arg(streakTxt)
+        }
+        return qsTr("Supervisor: no recommendation · g(s,hₙ₊₁) = %1 · trend %2")
+            .arg(panel.fmt(panel.s.gradient, 2))
+            .arg(panel.fmt(panel.s.latency_trend, 2))
     }
 
     Rectangle {
@@ -87,8 +112,8 @@ Rectangle {
         anchors.fill: parent
         anchors.leftMargin: 22
         anchors.rightMargin: 22
-        anchors.topMargin: 18
-        anchors.bottomMargin: 16
+        anchors.topMargin: 16
+        anchors.bottomMargin: 14
         spacing: 22
 
         // Identity + score
@@ -120,7 +145,7 @@ Rectangle {
             }
 
             Text {
-                text: qsTr("Network governance · dry run")
+                text: qsTr("Rust core · dry run")
                 color: "#7898a5"
                 font.pixelSize: 10
                 font.letterSpacing: 0.6
@@ -132,7 +157,7 @@ Rectangle {
                 spacing: 6
                 Text {
                     text: panel.ready ? panel.fmt(panel.s.score, 0) : "—"
-                    font.pixelSize: 40
+                    font.pixelSize: 38
                     font.weight: Font.Light
                     font.letterSpacing: -2
                     color: "#effaff"
@@ -142,14 +167,14 @@ Rectangle {
                     font.pixelSize: 13
                     color: panel.accent
                     Layout.alignment: Qt.AlignBottom
-                    Layout.bottomMargin: 8
+                    Layout.bottomMargin: 7
                 }
             }
         }
 
         // Status + metrics
         ColumnLayout {
-            spacing: 7
+            spacing: 6
             Layout.fillWidth: true
             Layout.fillHeight: true
 
@@ -189,17 +214,18 @@ Rectangle {
             }
 
             GridLayout {
-                columns: 4
-                columnSpacing: 22
+                columns: 5
+                columnSpacing: 18
                 rowSpacing: 0
                 Layout.fillWidth: true
 
                 Repeater {
                     model: [
-                        { k: qsTr("LATENCY"), v: panel.fmt(panel.s.latency, 1), u: "ms" },
-                        { k: qsTr("LOSS"), v: panel.fmt(panel.s.loss, 1), u: "%" },
-                        { k: qsTr("JITTER"), v: panel.fmt(panel.s.jitter, 1), u: "ms" },
-                        { k: qsTr("BANDWIDTH"), v: panel.s.linkKnown ? panel.fmt(panel.s.bandwidth, 0) : "—", u: panel.s.linkKnown ? "%" : "" }
+                        { k: qsTr("ICMP"), v: panel.fmt(panel.s.latency_ms, 1), u: "ms" },
+                        { k: qsTr("TCP"), v: panel.fmt(panel.s.tcp_latency_ms, 1), u: panel.s.tcp_latency_ms !== undefined && panel.s.tcp_latency_ms !== null ? "ms" : "" },
+                        { k: qsTr("LOSS"), v: panel.fmt(panel.s.loss_pct, 1), u: "%" },
+                        { k: qsTr("JITTER"), v: panel.fmt(panel.s.jitter_ms, 1), u: "ms" },
+                        { k: qsTr("BANDWIDTH"), v: panel.s.link_known ? panel.fmt(panel.s.bandwidth_pct, 0) : "—", u: panel.s.link_known ? "%" : "" }
                     ]
                     ColumnLayout {
                         required property var modelData
@@ -215,7 +241,7 @@ Rectangle {
                             spacing: 3
                             Text {
                                 text: panel.ready ? modelData.v : "—"
-                                font.pixelSize: 20
+                                font.pixelSize: 19
                                 font.weight: Font.Light
                                 color: "#effaff"
                             }
@@ -236,20 +262,14 @@ Rectangle {
                 elide: Text.ElideRight
                 font.pixelSize: 11
                 textFormat: Text.PlainText
-                color: panel.s.action ? (panel.s.armed ? "#ff9b8a" : "#ffcf8a") : "#6f8f99"
-                text: !panel.ready ? ""
-                    : panel.s.action
-                        ? qsTr("Supervisor %1 → %2 · %3 · not executed (dry run)")
-                              .arg(panel.s.level)
-                              .arg(panel.s.action)
-                              .arg(panel.s.armed ? qsTr("streak %1/3 — armed").arg(panel.s.streak)
-                                                 : qsTr("streak %1/3").arg(panel.s.streak))
-                        : qsTr("Supervisor: no recommendation · g(s,hₙ₊₁) = %1")
-                              .arg(panel.fmt(panel.s.gradient, 2))
+                color: panel.s.action
+                    ? (panel.s.armed ? "#ff9b8a" : (panel.s.governor_approved && panel.s.supervisor_approved ? "#ffcf8a" : "#8ca6b0"))
+                    : "#6f8f99"
+                text: panel.supervisorLine()
             }
         }
 
-        // Health & latency history
+        // Health & latency history + clickable SHA-256 verify badge
         ColumnLayout {
             spacing: 4
             Layout.preferredWidth: Math.min(340, panel.width * 0.3)
@@ -261,7 +281,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 property var samples: panel.s.history || []
-                property var lat: panel.s.latencyHistory || []
+                property var lat: panel.s.latency_history || []
                 onSamplesChanged: requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
@@ -331,7 +351,7 @@ Rectangle {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
                 Text {
                     text: "● " + qsTr("HEALTH")
                     font.family: "monospace"
@@ -346,21 +366,38 @@ Rectangle {
                     font.letterSpacing: 1
                     color: panel.latencyColor
                 }
-                Text {
-                    text: "/ 7.5 min"
-                    font.family: "monospace"
-                    font.pixelSize: 9
-                    color: "#52737e"
-                }
                 Item { Layout.fillWidth: true }
-                Text {
-                    text: qsTr("PROOF #%1").arg(panel.s.entries || 0)
-                    font.family: "monospace"
-                    font.pixelSize: 9
-                    color: panel.accent
-                    ToolTip.text: qsTr("SHA-256 chain: %1").arg(panel.s.proof || "")
-                    ToolTip.visible: proofHover.hovered
-                    HoverHandler { id: proofHover }
+                Rectangle {
+                    implicitWidth: proofTxt.implicitWidth + 14
+                    implicitHeight: 18
+                    radius: 6
+                    color: panel.chainCheck.checked
+                        ? (panel.chainCheck.valid ? Qt.rgba(0.42, 0.89, 0.55, 0.16) : Qt.rgba(1.0, 0.42, 0.42, 0.22))
+                        : Qt.rgba(panel.accent.r, panel.accent.g, panel.accent.b, 0.10)
+                    border.color: panel.chainCheck.checked
+                        ? (panel.chainCheck.valid ? "#6be38b" : "#ff6b6b")
+                        : Qt.rgba(panel.accent.r, panel.accent.g, panel.accent.b, 0.35)
+
+                    Text {
+                        id: proofTxt
+                        anchors.centerIn: parent
+                        text: (panel.chainCheck.checked ? (panel.chainCheck.valid ? "✓ " : "✗ ") : "")
+                              + qsTr("PROOF #%1").arg(panel.s.proof_entries || 0)
+                        font.family: "monospace"
+                        font.pixelSize: 9
+                        color: panel.chainCheck.checked
+                            ? (panel.chainCheck.valid ? "#6be38b" : "#ff6b6b")
+                            : panel.accent
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        hoverEnabled: true
+                        onClicked: daemon.verifyChain()
+                        ToolTip.visible: containsMouse
+                        ToolTip.text: qsTr("Click to verify SHA-256 chain: %1").arg(panel.s.proof_path || "")
+                    }
                 }
             }
         }

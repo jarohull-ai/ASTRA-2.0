@@ -1,7 +1,9 @@
-#include <QCryptographicHash>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -10,9 +12,93 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-#include "backend.h"
-#include "paradox.h"
+#include "daemonclient.h"
 #include "translator.h"
+
+static QJsonObject sampleSnapshot() {
+    return QJsonObject{
+        {"type", "snapshot"},
+        {"version", 2},
+        {"ts", "2026-12-01T08:00:00Z"},
+        {"system",
+         QJsonObject{
+             {"cpu_pct", 23.4},
+             {"cpu_cores", 12},
+             {"ram_used_bytes", 15032385536.0},
+             {"ram_total_bytes", 33527980032.0},
+             {"ram_avail_bytes", 18495594496.0},
+             {"gpu_available", true},
+             {"gpu_card", "card1"},
+             {"gpu_busy_pct", 32.0},
+             {"vram_used_bytes", 4831838208.0},
+             {"vram_total_bytes", 8589934592.0},
+             {"temp_c", 56.5},
+             {"temp_sensor", "k10temp"},
+             {"disk_total_bytes", 998037782528.0},
+             {"disk_used_bytes", 204655669248.0},
+             {"disk_avail_bytes", 793382113280.0},
+             {"disk_io_mibs", 12.4},
+             {"disk_io_ready", true},
+             {"net_down_mibs", 1.25},
+             {"net_up_mibs", 0.42},
+             {"net_ready", true},
+             {"net_interfaces", QJsonArray{"wlan0"}},
+         }},
+        {"guard",
+         QJsonObject{
+             {"state", "green"},
+             {"auto_freeze", false},
+             {"frozen", QJsonArray{}},
+             {"pending", QJsonArray{}},
+             {"top_processes",
+              QJsonArray{
+                  QJsonObject{{"pid", 1409},
+                              {"name", "quickshell"},
+                              {"start_time", 100},
+                              {"rss_mb", 610.0},
+                              {"delta_mb_s", 0.0},
+                              {"cpu_pct", 1.2},
+                              {"immune", true},
+                              {"frozen", false}},
+                  QJsonObject{{"pid", 12345},
+                              {"name", "chromium"},
+                              {"start_time", 200},
+                              {"rss_mb", 530.0},
+                              {"delta_mb_s", 4.5},
+                              {"cpu_pct", 8.0},
+                              {"immune", false},
+                              {"frozen", false}},
+              }},
+         }},
+        {"paradox",
+         QJsonObject{
+             {"ready", true},
+             {"target", "8.8.8.8"},
+             {"score", 100.0},
+             {"state", "healthy"},
+             {"reason", "healthy"},
+             {"breached", QJsonArray{}},
+             {"latency_ms", 12.5},
+             {"tcp_latency_ms", 9.8},
+             {"loss_pct", 0.0},
+             {"jitter_ms", 1.2},
+             {"bandwidth_pct", 3.0},
+             {"link_known", true},
+             {"gradient", 0.0},
+             {"latency_trend", -0.1},
+             {"streak", 0},
+             {"level", "L0"},
+             {"governor_approved", false},
+             {"supervisor_approved", false},
+             {"armed", false},
+             {"dry_run", true},
+             {"proof_path", "/tmp/proof.jsonl"},
+             {"proof_entries", 42},
+             {"history", QJsonArray{100.0, 100.0}},
+             {"latency_history", QJsonArray{12.0, 12.5}},
+         }},
+    };
+}
 
 class Tests : public QObject {
     Q_OBJECT
@@ -23,252 +109,117 @@ private:
 private slots:
     void initTestCase() {
         QVERIFY(m_settingsDir.isValid());
-        // Isolate every test from the user's real ~/.config/astramon/astramon.conf.
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_settingsDir.path());
     }
 
-    void cpuDeltas() {
-        QCOMPARE(Backend::cpuUsage(200, 100, 100, 50), 50.0);
-        QCOMPARE(Backend::cpuUsage(100, 100, 0, 0), -1.0);
-        QCOMPARE(Backend::cpuUsage(90, 80, 100, 90), -1.0);
-    }
+    void layoutPersistence() {
+        DaemonClient d(nullptr, "/tmp/nonexistent-astra.sock", {}, false);
+        d.reset();
+        d.toggle("gpu");
+        d.move("network", -1);
+        d.setGlass(0.65);
+        d.setPalette("ice");
 
-    void persistence() {
-        Backend b;
-        b.reset();
-        b.toggle("gpu");
-        b.move("network", -1);
-        b.setGlass(0.6);
-        b.setPalette("ice");
-
-        Backend restored;
-        QCOMPARE(restored.order(), b.order());
-        QCOMPARE(restored.glass(), 0.6);
+        DaemonClient restored(nullptr, "/tmp/nonexistent-astra.sock", {}, false);
+        QCOMPARE(restored.order(), d.order());
+        QCOMPARE(restored.glass(), 0.65);
         QCOMPARE(restored.accent(), QString("#70ddff"));
         QVERIFY(!restored.order().contains("gpu"));
-        b.reset();
+        d.reset();
     }
 
-    void readings() {
-        Backend b;
-        QTest::qWait(1100);
-        b.sample();
-        QCOMPARE(b.cards().size(), 6);
-        QVERIFY(b.card("cpu")["available"].toBool());
-        QVERIFY(b.card("memory")["available"].toBool());
-        QVERIFY(b.card("cpu")["level"].toDouble() >= 0);
-        QVERIFY(b.card("cpu")["level"].toDouble() <= 100);
-    }
-
-    void themeWatcherLive() {
-        QTemporaryDir dir;
-        const QString colorsPath = dir.path() + "/colors.toml";
-        {
-            QFile f(colorsPath);
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write("accent = \"#112233\"\n");
-        }
-        Backend b(nullptr, colorsPath);
-        b.setPalette("omarchy");
-        QCOMPARE(b.accent(), QString("#112233"));
-
-        {
-            QFile f(colorsPath);
-            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
-            f.write("accent = \"#aabbcc\"\n");
-        }
-        QTRY_COMPARE_WITH_TIMEOUT(b.accent(), QString("#aabbcc"), 1000);
-    }
-
-    void retranslateWhilePaused() {
+    void snapshotIngestionAndRetranslate() {
         QTemporaryDir dir;
         Translator t(dir.path() + "/lang");
         QCoreApplication::installTranslator(&t);
         t.setChoice("en");
 
-        Backend b;
-        QObject::connect(&t, &Translator::changed, &b, &Backend::retranslate);
-        b.setPaused(true);
-        QCOMPARE(b.card("cpu")["label"].toString(), QString("Processor"));
+        DaemonClient d(nullptr, "/tmp/nonexistent-astra.sock", {}, false);
+        QObject::connect(&t, &Translator::changed, &d, &DaemonClient::retranslate);
+        d.ingestSnapshot(sampleSnapshot(), true);
 
+        QCOMPARE(d.cards().size(), 6);
+        QCOMPARE(d.card("cpu")["label"].toString(), QString("Processor"));
+        QVERIFY(d.card("gpu")["detail"].toString().contains("VRAM"));
+        QVERIFY(d.card("disk")["detail"].toString().contains("I/O"));
+        QCOMPARE(d.guard()["state"].toString(), QString("green"));
+        QCOMPARE(d.paradox()["proof_entries"].toInt(), 42);
+
+        d.setPaused(true);
         t.setChoice("pl");
-        QCOMPARE(b.card("cpu")["label"].toString(), QString("Procesor"));
+        QCOMPARE(d.card("cpu")["label"].toString(), QString("Procesor"));
+        QCOMPARE(d.card("gpu")["label"].toString(), QString("Grafika"));
 
         QCoreApplication::removeTranslator(&t);
     }
 
-    void paradoxGovernorParity() {
-        // Same cases as jfp-paradox rust-core test_governor_normal_and_critical.
-        NetMetrics n;
-        n.latency = 20;
-        n.loss = 0;
-        n.jitter = 2;
-        n.bandwidth = 30;
-        const auto v1 = Paradox::evaluate(n);
-        QVERIFY(!v1.critical);
-        QCOMPARE(v1.score, 100.0);
-        QCOMPARE(v1.reason, QString("healthy"));
-
-        NetMetrics d;
-        d.latency = 550;
-        d.loss = 2;
-        d.jitter = 40;
-        d.bandwidth = 85;
-        const auto v2 = Paradox::evaluate(d);
-        QVERIFY(v2.critical);
-        QVERIFY(v2.score < 50);
-        QCOMPARE(v2.reason, QString("critical_state"));
-
-        NetMetrics c;
-        c.latency = 600;
-        c.loss = 6;
-        c.jitter = 120;
-        c.bandwidth = 10;
-        const auto v3 = Paradox::evaluate(c);
-        QCOMPARE(v3.score, 0.0);
-        QCOMPARE(v3.breached,
-                 QStringList({"latency_critical", "packet_loss_critical", "jitter_critical"}));
-
-        NetMetrics s;
-        s.tcp = false;
-        const auto v4 = Paradox::evaluate(s);
-        QCOMPARE(v4.reason, QString("sensor_missing"));
-        QCOMPARE(v4.score, 0.0);
-
-        NetMetrics h;
-        h.latency = 250;
-        const auto v5 = Paradox::evaluate(h);
-        QVERIFY(!v5.critical);
-        QCOMPARE(v5.score, 80.0);
-
-        QCOMPARE(Paradox::recommend(c).name, QString("set_qdisc"));
-        QCOMPARE(Paradox::recommend(h).name, QString("set_tcp_window"));
-        QVERIFY(!Paradox::recommend(n).valid);
-        QCOMPARE(Paradox::gradient(n, d), 280.4);
-    }
-
-    void paradoxPingParse() {
-        double a, m, l;
-        QVERIFY(Paradox::parsePing(
-            "5 packets transmitted, 5 received, 0% packet loss, time 802ms\n"
-            "rtt min/avg/max/mdev = 15.470/16.173/18.040/1.080 ms",
-            a, m, l));
-        QCOMPARE(a, 16.173);
-        QCOMPARE(m, 1.08);
-        QCOMPARE(l, 0.0);
-
-        QVERIFY(!Paradox::parsePing("5 packets transmitted, 0 received, 100% packet loss", a, m, l));
-        QCOMPARE(l, 100.0);
-        QVERIFY(!Paradox::parsePing("", a, m, l));
-    }
-
-    void paradoxProofChainAndTailReload() {
+    void localSocketRoundTrip() {
         QTemporaryDir dir;
-        const QString f = dir.path() + "/proof.jsonl";
-        int expectedEntries = 0;
+        const QString sock = dir.path() + "/mock-astra.sock";
+        QLocalServer server;
+        QVERIFY(server.listen(sock));
 
-        {
-            Paradox p(nullptr, f, false);
-            NetMetrics ok;
-            ok.latency = 20;
-            NetMetrics bad;
-            bad.latency = 600;
-            bad.loss = 6;
-            // Generate > 50 entries (> 12 KiB) to exercise tail-seek reload beyond the 8 KiB window.
-            p.ingest(ok);
-            for (int i = 0; i < 30; i++) {
-                p.ingest(bad);
-                p.ingest(ok);
-            }
-            expectedEntries = p.state()["entries"].toInt();
-            QCOMPARE(expectedEntries, 61);
-            QCOMPARE(p.state()["state"].toString(), QString("healthy"));
-        }
+        QStringList receivedCmds;
+        QObject::connect(&server, &QLocalServer::newConnection, &server, [&] {
+            QLocalSocket *peer = server.nextPendingConnection();
+            QObject::connect(peer, &QLocalSocket::readyRead, peer, [peer, &receivedCmds] {
+                while (peer->canReadLine()) {
+                    const QByteArray line = peer->readLine().trimmed();
+                    const auto obj = QJsonDocument::fromJson(line).object();
+                    const QString cmd = obj.value("cmd").toString();
+                    const qint64 id = obj.value("id").toInteger();
+                    receivedCmds << cmd;
+                    if (cmd == "subscribe") {
+                        peer->write(QJsonDocument(QJsonObject{
+                                                      {"type", "response"},
+                                                      {"id", id},
+                                                      {"ok", true},
+                                                      {"result", QJsonObject{{"subscribed", true}}}})
+                                        .toJson(QJsonDocument::Compact) +
+                                    "\n");
+                        peer->write(QJsonDocument(sampleSnapshot()).toJson(QJsonDocument::Compact) +
+                                    "\n");
+                    } else if (cmd == "verify_chain") {
+                        peer->write(QJsonDocument(QJsonObject{
+                                                      {"type", "response"},
+                                                      {"id", id},
+                                                      {"ok", true},
+                                                      {"result", QJsonObject{{"valid", true},
+                                                                             {"entries", 42},
+                                                                             {"error", ""}}}})
+                                        .toJson(QJsonDocument::Compact) +
+                                    "\n");
+                    }
+                    peer->flush();
+                }
+            });
+        });
 
-        // Restarting in the same healthy state must NOT append a duplicate state_change.
-        {
-            Paradox p(nullptr, f, false);
-            QCOMPARE(p.lastRecordedState(), QString("healthy"));
-            NetMetrics ok;
-            ok.latency = 15;
-            p.ingest(ok);
-            QCOMPARE(p.state()["entries"].toInt(), expectedEntries);
+        DaemonClient client(nullptr, sock, {}, true);
+        QTRY_VERIFY_WITH_TIMEOUT(client.connected(), 1500);
+        QTRY_COMPARE_WITH_TIMEOUT(client.paradox()["proof_entries"].toInt(), 42, 1500);
 
-            NetMetrics bad;
-            bad.latency = 600;
-            p.ingest(bad);
-            expectedEntries++;
-            QCOMPARE(p.state()["entries"].toInt(), expectedEntries);
-        }
-
-        QFile in(f);
-        QVERIFY(in.open(QIODevice::ReadOnly));
-        QString prev(64, '0');
-        int count = 0;
-        for (const auto &line : in.readAll().split('\n')) {
-            if (line.trimmed().isEmpty())
-                continue;
-            auto o = QJsonDocument::fromJson(line).object();
-            QCOMPARE(o["prev_hash"].toString(), prev);
-            const QString rec = o["entry_hash"].toString();
-            o.remove("entry_hash");
-            QCryptographicHash h(QCryptographicHash::Sha256);
-            h.addData(prev.toUtf8());
-            h.addData(QJsonDocument(o).toJson(QJsonDocument::Compact));
-            QCOMPARE(QString::fromLatin1(h.result().toHex()), rec);
-            QCOMPARE(o["counter"].toInt(), count);
-            prev = rec;
-            count++;
-        }
-        QCOMPARE(count, expectedEntries);
-    }
-
-    void paradoxTargetValidation() {
-        QTemporaryDir dir;
-        Paradox p(nullptr, dir.path() + "/p.jsonl", false);
-        p.setTarget("1.1.1.1");
-        QCOMPARE(p.target(), QString("1.1.1.1"));
-        p.setTarget("-c 5 8.8.8.8");
-        QCOMPARE(p.target(), QString("1.1.1.1"));
-        p.setTarget("router.local");
-        QCOMPARE(p.target(), QString("router.local"));
-    }
-
-    void languageSwitch() {
-        QTemporaryDir d;
-        Translator t(d.path() + "/lang");
-        QCoreApplication::installTranslator(&t);
-        t.setChoice("pl");
-        QCOMPARE(t.language(), QString("pl"));
-        QCOMPARE(QCoreApplication::translate("x", "Edit layout"), QString("Edytuj układ"));
-        QCOMPARE(QCoreApplication::translate("x", "Processor"), QString("Procesor"));
-        QCOMPARE(QCoreApplication::translate("x", "●  ONLINE"), QString("●  AKTYWNY"));
-
-        t.setChoice("en");
-        QCOMPARE(t.language(), QString("en"));
-        QCOMPARE(QCoreApplication::translate("x", "Edit layout"), QString("Edit layout"));
-
-        t.setChoice("auto");
-        QCOMPARE(t.choice(), QString("auto"));
-        QCOMPARE(t.language(), QString("en"));
-        t.setChoice("bogus!");
-        QCOMPARE(t.choice(), QString("auto"));
-        QCoreApplication::removeTranslator(&t);
+        client.verifyChain();
+        QTRY_COMPARE_WITH_TIMEOUT(client.chainCheck()["checked"].toBool(), true, 1500);
+        QCOMPARE(client.chainCheck()["valid"].toBool(), true);
+        QVERIFY(receivedCmds.contains("subscribe"));
+        QVERIFY(receivedCmds.contains("verify_chain"));
     }
 
     void realWindow() {
         QQuickStyle::setStyle("Material");
-        Backend b;
-        b.reset();
-        QTemporaryDir pd;
-        Paradox px(nullptr, pd.path() + "/p.jsonl", false);
-        Translator tr(pd.path() + "/none");
+        QTemporaryDir td;
+        Translator tr(td.path() + "/none");
+        DaemonClient daemon(nullptr, "/tmp/nonexistent-astra.sock", {}, false);
+        daemon.reset();
+        daemon.ingestSnapshot(sampleSnapshot(), true);
+
         QQmlApplicationEngine e;
-        e.rootContext()->setContextProperty("backend", &b);
-        e.rootContext()->setContextProperty("paradox", &px);
+        e.rootContext()->setContextProperty("daemon", &daemon);
         e.rootContext()->setContextProperty("i18n", &tr);
         e.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!e.rootObjects().isEmpty());
+
         auto *w = qobject_cast<QQuickWindow *>(e.rootObjects().first());
         QVERIFY(w);
         QTest::qWait(200);
@@ -277,8 +228,8 @@ private slots:
         QTest::keyClick(w, Qt::Key_Escape);
         QCOMPARE(w->property("editing").toBool(), false);
         QTest::keyClick(w, Qt::Key_Space);
-        QVERIFY(b.paused());
-        w->resize(720, 600);
+        QVERIFY(daemon.paused());
+        w->resize(820, 680);
         QTest::qWait(150);
         QVERIFY(!w->grabWindow().isNull());
     }

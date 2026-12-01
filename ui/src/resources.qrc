@@ -1,1 +1,9 @@
-<RCC><qresource prefix="/"><file alias="Main.qml">Main.qml</file><file alias="TelemetryTile.qml">TelemetryTile.qml</file><file alias="ParadoxPanel.qml">ParadoxPanel.qml</file><file>i18n/pl.json</file></qresource></RCC>
+<RCC>
+  <qresource prefix="/">
+    <file>Main.qml</file>
+    <file>TelemetryTile.qml</file>
+    <file>GuardPanel.qml</file>
+    <file>ParadoxPanel.qml</file>
+    <file>i18n/pl.json</file>
+  </qresource>
+</RCC>

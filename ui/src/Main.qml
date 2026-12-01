@@ -5,25 +5,25 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 1180
-    height: 850
-    minimumWidth: 700
-    minimumHeight: 540
+    width: 1220
+    height: 980
+    minimumWidth: 760
+    minimumHeight: 620
     visible: true
-    title: "ASTRA · System telemetry"
+    title: "ASTRA 2.0 · System & Governance Console"
     color: "transparent"
 
     Material.theme: Material.Dark
-    Material.accent: backend.accent
+    Material.accent: daemon.accent
 
     property bool editing: false
     property int revision: 0
     property string clockText: ""
-    property color accent: backend.accent
+    property color accent: daemon.accent
     readonly property bool typingInField: targetField.activeFocus
 
     Connections {
-        target: backend
+        target: daemon
         function onChanged() { win.revision++ }
     }
 
@@ -55,7 +55,7 @@ ApplicationWindow {
         sequence: "Space"
         context: Qt.ApplicationShortcut
         enabled: !win.typingInField
-        onActivated: backend.paused = !backend.paused
+        onActivated: daemon.paused = !daemon.paused
     }
     Shortcut {
         sequence: "E"
@@ -86,7 +86,7 @@ ApplicationWindow {
     Rectangle {
         anchors.fill: parent
         radius: 22
-        color: Qt.rgba(0.018, 0.035, 0.055, backend.glass)
+        color: Qt.rgba(0.018, 0.035, 0.055, daemon.glass)
         border.color: "#31444d"
         clip: true
 
@@ -133,8 +133,8 @@ ApplicationWindow {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 32
-            spacing: 18
+            anchors.margins: 28
+            spacing: 14
 
             RowLayout {
                 Layout.fillWidth: true
@@ -158,15 +158,15 @@ ApplicationWindow {
                 ColumnLayout {
                     spacing: 2
                     Text {
-                        text: "A S T R A"
-                        font.pixelSize: 23
+                        text: "A S T R A  2.0"
+                        font.pixelSize: 22
                         font.weight: Font.DemiBold
                         color: "#eff9ff"
                     }
                     Text {
-                        text: qsTr("SYSTEM TELEMETRY / PERSONAL CONSOLE")
+                        text: qsTr("TELEMETRY · SEED-SAC GUARD · JFP PARADOX")
                         font.pixelSize: 9
-                        font.letterSpacing: 1.6
+                        font.letterSpacing: 1.5
                         color: "#7898a5"
                     }
                 }
@@ -178,11 +178,11 @@ ApplicationWindow {
                     color: "#9bb8c2"
                     font.family: "monospace"
                     font.pixelSize: 15
-                    visible: win.width > 850
+                    visible: win.width > 860
                 }
                 ToolButton {
-                    text: backend.paused ? qsTr("Resume") : qsTr("Pause")
-                    onClicked: backend.paused = !backend.paused
+                    text: daemon.paused ? qsTr("Resume") : qsTr("Pause")
+                    onClicked: daemon.paused = !daemon.paused
                 }
                 Button {
                     text: win.editing ? qsTr("Done") : qsTr("Edit layout")
@@ -207,105 +207,154 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 ColumnLayout {
-                    spacing: 5
+                    spacing: 4
                     Text {
                         text: qsTr("Command center")
                         color: "#e9f4f8"
-                        font.pixelSize: 29
+                        font.pixelSize: 26
                         font.weight: Font.Light
                     }
                     Text {
                         text: win.editing
                             ? qsTr("Arrows reorder · × removes a tile · settings add tiles")
-                            : qsTr("Your system. One view. Full control.")
+                            : qsTr("Unified Rust daemon · observe-first safety · cryptographic proof.")
                         color: "#7999a5"
                         font.pixelSize: 12
                         wrapMode: Text.WordWrap
-                        Layout.maximumWidth: win.width - 150
+                        Layout.maximumWidth: win.width - 180
                     }
                 }
 
                 Item { Layout.fillWidth: true }
 
                 Rectangle {
-                    implicitWidth: Math.max(102, statusLabel.implicitWidth + 28)
+                    implicitWidth: Math.max(114, statusLabel.implicitWidth + 28)
                     implicitHeight: 28
                     radius: 14
-                    color: "#122d2b"
-                    border.color: "#285a50"
-                    visible: win.width > 950
+                    color: !daemon.connected ? "#2d1a1a" : "#122d2b"
+                    border.color: !daemon.connected ? "#6e3434" : "#285a50"
+                    visible: win.width > 920
                     Text {
                         id: statusLabel
                         anchors.centerIn: parent
-                        text: backend.paused ? qsTr("●  PAUSED") : qsTr("●  ONLINE")
-                        color: win.accent
+                        text: !daemon.connected ? qsTr("●  OFFLINE")
+                            : daemon.paused ? qsTr("●  PAUSED")
+                            : qsTr("●  ASTRAD")
+                        color: !daemon.connected ? "#ff7b7b" : win.accent
                         font.pixelSize: 10
                         font.letterSpacing: 1
                     }
                 }
             }
 
+            // Transient notice banner for RPC feedback (verification, freeze/thaw, errors)
+            Rectangle {
+                visible: daemon.notice !== ""
+                Layout.fillWidth: true
+                implicitHeight: 32
+                radius: 10
+                color: daemon.noticeError ? Qt.rgba(1, 0.35, 0.35, 0.16) : Qt.rgba(0.19, 0.96, 0.65, 0.12)
+                border.color: daemon.noticeError ? Qt.rgba(1, 0.35, 0.35, 0.45) : Qt.rgba(0.19, 0.96, 0.65, 0.40)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 8
+                    Text {
+                        Layout.fillWidth: true
+                        text: daemon.notice
+                        color: daemon.noticeError ? "#ffd2d2" : "#d6fff0"
+                        font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                    ToolButton {
+                        text: "×"
+                        implicitHeight: 24
+                        implicitWidth: 24
+                        onClicked: daemon.clearNotice()
+                    }
+                }
+            }
+
             ScrollView {
-                id: scroll
+                id: mainScroll
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 contentWidth: availableWidth
 
-                GridLayout {
-                    width: scroll.availableWidth
-                    columns: win.width >= 1040 ? 3 : 2
-                    columnSpacing: 16
-                    rowSpacing: 16
+                ColumnLayout {
+                    width: mainScroll.availableWidth
+                    spacing: 14
 
-                    Repeater {
-                        model: backend.order
-                        TelemetryTile {
-                            required property string modelData
-                            required property int index
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 300
-                            Layout.preferredHeight: Math.max(184, (scroll.availableHeight - 16) / 2)
-                            metric: {
-                                win.revision
-                                return backend.card(modelData)
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: win.width >= 1040 ? 3 : 2
+                        columnSpacing: 14
+                        rowSpacing: 14
+
+                        Repeater {
+                            model: daemon.order
+                            TelemetryTile {
+                                required property string modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 300
+                                Layout.preferredHeight: 190
+                                metric: {
+                                    win.revision
+                                    return daemon.card(modelData)
+                                }
+                                accent: win.accent
+                                glass: daemon.glass
+                                editing: win.editing
+                                serial: index
+                                onRemoveRequested: daemon.toggle(modelData)
+                                onMoveRequested: function(direction) { daemon.move(modelData, direction) }
                             }
-                            accent: win.accent
-                            glass: backend.glass
-                            editing: win.editing
-                            serial: index
-                            onRemoveRequested: backend.toggle(modelData)
-                            onMoveRequested: function(direction) { backend.move(modelData, direction) }
+                        }
+
+                        Text {
+                            visible: daemon.order.length === 0
+                            text: qsTr("Add tiles in settings ⚙")
+                            color: "#aec7d1"
+                            font.pixelSize: 20
+                            Layout.topMargin: 30
                         }
                     }
 
-                    Text {
-                        visible: backend.order.length === 0
-                        text: qsTr("Add tiles in settings ⚙")
-                        color: "#aec7d1"
-                        font.pixelSize: 20
-                        Layout.topMargin: 40
+                    GuardPanel {
+                        Layout.fillWidth: true
+                        implicitHeight: Math.max(198, (daemon.guard.pending ? daemon.guard.pending.length * 42 : 0) + 198)
+                        g: daemon.guard
+                        connected: daemon.connected
+                        accent: win.accent
+                        glass: daemon.glass
+                    }
+
+                    ParadoxPanel {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 136
+                        s: daemon.paradox
+                        chainCheck: daemon.chainCheck
+                        accent: win.accent
+                        glass: daemon.glass
                     }
                 }
-            }
-
-            ParadoxPanel {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 136
-                s: paradox.state
-                accent: win.accent
-                glass: backend.glass
             }
 
             RowLayout {
                 Layout.fillWidth: true
                 Text {
-                    text: qsTr("LOCAL SENSORS  /  1 Hz")
+                    text: daemon.connected
+                        ? qsTr("ASTRAD SOCKET  /  1 Hz  ·  %1").arg(daemon.socketPath)
+                        : qsTr("WAITING FOR ASTRAD  ·  %1").arg(daemon.socketPath)
                     color: "#678893"
                     font.family: "monospace"
                     font.pixelSize: 10
+                    elide: Text.ElideMiddle
+                    Layout.fillWidth: true
                 }
-                Item { Layout.fillWidth: true }
                 Text {
                     text: qsTr("E  layout     SPACE  pause     ?  help")
                     color: "#678893"
@@ -360,8 +409,8 @@ ApplicationWindow {
                     CheckBox {
                         required property var modelData
                         text: modelData.name
-                        checked: backend.order.indexOf(modelData.key) >= 0
-                        onClicked: backend.toggle(modelData.key)
+                        checked: daemon.order.indexOf(modelData.key) >= 0
+                        onClicked: daemon.toggle(modelData.key)
                         Layout.preferredHeight: 30
                     }
                 }
@@ -390,8 +439,8 @@ ApplicationWindow {
                 ComboBox {
                     Layout.fillWidth: true
                     model: ["Omarchy", qsTr("Ice blue"), qsTr("Amber")]
-                    currentIndex: Math.max(0, ["omarchy", "ice", "amber"].indexOf(backend.palette))
-                    onActivated: backend.palette = ["omarchy", "ice", "amber"][currentIndex]
+                    currentIndex: Math.max(0, ["omarchy", "ice", "amber"].indexOf(daemon.palette))
+                    onActivated: daemon.palette = ["omarchy", "ice", "amber"][currentIndex]
                 }
 
                 Text {
@@ -404,16 +453,8 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     from: 0.45
                     to: 0.98
-                    value: backend.glass
-                    onMoved: backend.glass = value
-                }
-
-                Text {
-                    text: qsTr("Transparency is real. Background blur depends on your Hyprland settings.")
-                    color: "#8eaab5"
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
+                    value: daemon.glass
+                    onMoved: daemon.glass = value
                 }
 
                 Text {
@@ -429,10 +470,10 @@ ApplicationWindow {
                     TextField {
                         id: targetField
                         Layout.fillWidth: true
-                        text: paradox.target
+                        text: daemon.paradox.target || "8.8.8.8"
                         placeholderText: "8.8.8.8"
                         onAccepted: {
-                            paradox.target = text
+                            daemon.setParadoxTarget(text)
                             focus = false
                         }
                     }
@@ -440,7 +481,7 @@ ApplicationWindow {
                     Button {
                         text: qsTr("Apply")
                         onClicked: {
-                            paradox.target = targetField.text
+                            daemon.setParadoxTarget(targetField.text)
                             targetField.focus = false
                         }
                     }
@@ -449,7 +490,7 @@ ApplicationWindow {
                 Button {
                     text: qsTr("Restore default layout")
                     Layout.topMargin: 4
-                    onClicked: backend.reset()
+                    onClicked: daemon.reset()
                 }
 
                 Button {
@@ -464,20 +505,22 @@ ApplicationWindow {
     Popup {
         id: help
         anchors.centerIn: parent
-        width: 390
+        width: 410
         modal: true
         padding: 24
         ColumnLayout {
             spacing: 12
             Text {
-                text: qsTr("ASTRA controls")
+                text: qsTr("ASTRA 2.0 controls")
                 color: "white"
                 font.pixelSize: 22
             }
             Text {
-                text: qsTr("E — reorder and remove tiles\nSpace — pause readings\nQ — quit\n⚙ — add tiles, change colour, glass and language\n\nLayout and appearance are saved automatically.")
+                text: qsTr("E — reorder and remove tiles\nSpace — pause UI updates (daemon keeps running)\nEsc — close panels or exit edit mode\nQ — quit UI\n⚙ — tiles, theme, glass, language and Paradox target\n\nAll Freeze/Kill actions require two-step confirmation.")
                 color: "#b9d0d9"
                 font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
             Button {
                 text: qsTr("Got it")
