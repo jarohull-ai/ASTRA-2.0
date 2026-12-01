@@ -360,6 +360,7 @@ mod tests {
             temperature: 0.3,
             timeout: Duration::from_secs(2),
             api_key: Some("must-not-be-logged".into()),
+            system_prompt: None,
         })
         .unwrap();
         let completion = client.complete("ping");
@@ -428,6 +429,7 @@ mod tests {
             temperature: 0.2,
             timeout: Duration::from_secs(2),
             api_key: None,
+            system_prompt: None,
         })
         .unwrap();
         let completion =
