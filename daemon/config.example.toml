@@ -1,69 +1,34 @@
-# SEED SAC Configuration Example
-# Copy this file to `config/default.toml` and adjust values for your system.
+# ASTRA 2.0 daemon configuration.
+# Copy to ~/.config/astra2/astrad.toml or pass a path with --config.
 
-[sentinel]
-# Polling interval in milliseconds (50-5000 ms range)
-poll_interval_ms = 250
+# Sampling interval in milliseconds (clamped to 250–10000).
+poll_interval_ms = 1000
 
-# Resource pressure thresholds
-[thresholds.ram]
-# RAM pressure levels (percentage of total system RAM)
-yellow_pct = 75.0   # Warning threshold: reduce foreground load
-red_pct = 88.0      # Critical threshold: freeze highest-growth process
-
-[thresholds.cpu]
-# CPU pressure levels (percentage)
-yellow_pct = 70.0   # Warning: monitor CPU usage
-
-[thresholds.vram]
-# VRAM pressure levels (percentage of GPU memory)
-yellow_pct = 80.0   # Warning threshold
-red_pct = 92.0      # Critical threshold: freeze GPU-consuming process
-
-# Guard / mitigation settings
 [guard]
-# Memory growth threshold in MB/sec to trigger Red state
-ram_spike_mb_per_sec = 500.0
+# Observe and suggest by default; automatic freezing is opt-in.
+auto_freeze = false
+confirm_ttl_secs = 30
+ram_yellow_pct = 75.0
+ram_red_pct = 88.0
+vram_yellow_pct = 80.0
+vram_red_pct = 92.0
+cpu_yellow_pct = 70.0
+ram_spike_mb_per_sec = 150.0
+immune_processes = ["astrad", "astramon", "systemd", "pipewire", "dbus-daemon", "Xorg", "Xwayland", "kwin", "mutter", "gnome-shell", "sway", "hyprland"]
 
-# Processes that should never be frozen or terminated
-[guard.immune_processes]
-names = [
-    "systemd", "pipewire", "dbus-daemon",
-    "Xorg", "Xwayland", "kwin", "mutter",
-    "gnome-shell", "sway", "hyprland",
-    "sac"  # The SAC process itself
-]
-
-# L0 intent classification
-[l0]
-# Disabled by default; deterministic heuristics remain the fallback.
-use_model = false
-
-# Empty uses $XDG_DATA_HOME/seed-sac/models/intent.onnx.
-model_path = ""
-
-# Model predictions below this probability are treated as Unknown.
-confidence_threshold = 0.65
-
-# L1 (Large Model) integration
-[l1_provider]
-# Enable/disable LLM integration
+[paradox]
 enabled = true
+target = "8.8.8.8"
+tcp_port = 443
+probe_interval_secs = 5
 
-# Backend type: "openai_compatible" (LM Studio, Ollama, etc.)
-backend = "openai_compatible"
-
-# Local LLM server endpoint (LM Studio default: http://127.0.0.1:1234/v1)
-base_url = "http://127.0.0.1:1234/v1"
-
-# Model name to use (must be loaded in LM Studio or compatible server)
-model = "Ling-3.0-tiny"
-
-# Request timeout in milliseconds
+[l1]
+# Optional local OpenAI-compatible endpoint. Disabled by default.
+enabled = false
+endpoint = "http://127.0.0.1:1234/v1"
+model = "your-local-model"
 timeout_ms = 5000
-
-# Maximum tokens in response
-max_tokens = 4096
-
-# Temperature (0.0 = deterministic, 1.0 = creative)
+max_tokens = 512
 temperature = 0.2
+# If your local endpoint needs a bearer token, name the environment variable here.
+# api_key_env = "ASTRA_L1_API_KEY"
