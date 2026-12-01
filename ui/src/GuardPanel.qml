@@ -164,6 +164,10 @@ Rectangle {
             Button {
                 visible: panel.frozenList.length > 0
                 text: qsTr("Thaw all (%1)").arg(panel.frozenList.length)
+                topInset: 0
+                bottomInset: 0
+                topPadding: 5
+                bottomPadding: 5
                 implicitHeight: 30
                 onClicked: daemon.thawAll()
             }
@@ -219,6 +223,12 @@ Rectangle {
 
                         Button {
                             text: qsTr("Confirm")
+                            topInset: 0
+                            bottomInset: 0
+                            topPadding: 4
+                            bottomPadding: 4
+                            leftPadding: 12
+                            rightPadding: 12
                             implicitHeight: 26
                             highlighted: true
                             Material.accent: "#ff6b6b"

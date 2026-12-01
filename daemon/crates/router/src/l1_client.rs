@@ -29,6 +29,8 @@ pub struct L1Config {
     pub timeout: Duration,
     /// Optional bearer token. It is never included in errors or logs.
     pub api_key: Option<String>,
+    /// Optional custom system prompt overriding SEED-SAC's default guidance.
+    pub system_prompt: Option<String>,
 }
 
 impl Default for L1Config {
@@ -40,6 +42,7 @@ impl Default for L1Config {
             temperature: DEFAULT_TEMPERATURE,
             timeout: DEFAULT_TIMEOUT,
             api_key: None,
+            system_prompt: None,
         }
     }
 }
@@ -169,10 +172,15 @@ impl L1Client {
             "{}/chat/completions",
             self.config.endpoint.trim_end_matches('/')
         );
+        let guidance = self
+            .config
+            .system_prompt
+            .as_deref()
+            .unwrap_or(SYSTEM_GUIDANCE);
         let body = serde_json::json!({
             "model": self.config.model,
             "messages": [
-                {"role": "system", "content": SYSTEM_GUIDANCE},
+                {"role": "system", "content": guidance},
                 {"role": "user", "content": sanitized},
             ],
             "max_tokens": self.config.max_tokens.max(1024),
@@ -352,6 +360,7 @@ mod tests {
             temperature: 0.3,
             timeout: Duration::from_secs(2),
             api_key: Some("must-not-be-logged".into()),
+            system_prompt: None,
         })
         .unwrap();
         let completion = client.complete("ping");
@@ -420,6 +429,7 @@ mod tests {
             temperature: 0.2,
             timeout: Duration::from_secs(2),
             api_key: None,
+            system_prompt: None,
         })
         .unwrap();
         let completion =

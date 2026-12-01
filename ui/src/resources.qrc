@@ -4,6 +4,7 @@
     <file>TelemetryTile.qml</file>
     <file>GuardPanel.qml</file>
     <file>ParadoxPanel.qml</file>
+    <file>CopilotDrawer.qml</file>
     <file>i18n/pl.json</file>
   </qresource>
 </RCC>

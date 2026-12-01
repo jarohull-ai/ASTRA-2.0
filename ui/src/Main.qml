@@ -20,7 +20,7 @@ ApplicationWindow {
     property int revision: 0
     property string clockText: ""
     property color accent: daemon.accent
-    readonly property bool typingInField: targetField.activeFocus
+    readonly property bool typingInField: targetField.activeFocus || copilotDrawer.typing
 
     Connections {
         target: daemon
@@ -48,7 +48,7 @@ ApplicationWindow {
     Shortcut {
         sequence: "Q"
         context: Qt.ApplicationShortcut
-        enabled: !win.typingInField && !settingsDrawer.opened && !help.opened
+        enabled: !win.typingInField && !settingsDrawer.opened && !copilotDrawer.opened && !help.opened
         onActivated: Qt.quit()
     }
     Shortcut {
@@ -64,6 +64,12 @@ ApplicationWindow {
         onActivated: win.editing = !win.editing
     }
     Shortcut {
+        sequence: "C"
+        context: Qt.ApplicationShortcut
+        enabled: !win.typingInField
+        onActivated: copilotDrawer.opened ? copilotDrawer.close() : copilotDrawer.open()
+    }
+    Shortcut {
         sequence: "?"
         context: Qt.ApplicationShortcut
         enabled: !win.typingInField
@@ -72,10 +78,12 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
-        enabled: help.opened || settingsDrawer.opened || win.editing
+        enabled: help.opened || copilotDrawer.opened || settingsDrawer.opened || win.editing
         onActivated: {
             if (help.opened)
                 help.close()
+            else if (copilotDrawer.opened)
+                copilotDrawer.close()
             else if (settingsDrawer.opened)
                 settingsDrawer.close()
             else if (win.editing)
@@ -179,6 +187,12 @@ ApplicationWindow {
                     font.family: "monospace"
                     font.pixelSize: 15
                     visible: win.width > 860
+                }
+                ToolButton {
+                    text: qsTr("L1")
+                    onClicked: copilotDrawer.open()
+                    ToolTip.text: qsTr("L1 Copilot and event log (C)")
+                    ToolTip.visible: hovered
                 }
                 ToolButton {
                     text: daemon.paused ? qsTr("Resume") : qsTr("Pause")
@@ -356,7 +370,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: qsTr("E  layout     SPACE  pause     ?  help")
+                    text: qsTr("E  layout     C  copilot     SPACE  pause     ?  help")
                     color: "#678893"
                     font.pixelSize: 10
                 }
@@ -502,6 +516,11 @@ ApplicationWindow {
         }
     }
 
+    CopilotDrawer {
+        id: copilotDrawer
+        accent: win.accent
+    }
+
     Popup {
         id: help
         anchors.centerIn: parent
@@ -516,7 +535,7 @@ ApplicationWindow {
                 font.pixelSize: 22
             }
             Text {
-                text: qsTr("E — reorder and remove tiles\nSpace — pause UI updates (daemon keeps running)\nEsc — close panels or exit edit mode\nQ — quit UI\n⚙ — tiles, theme, glass, language and Paradox target\n\nAll Freeze/Kill actions require two-step confirmation.")
+                text: qsTr("E — reorder and remove tiles\nC — open L1 Copilot & SQLite event log\nSpace — pause UI updates (daemon keeps running)\nEsc — close panels or exit edit mode\nQ — quit UI\n⚙ — tiles, theme, glass, language and Paradox target\n\nAll Freeze/Kill actions require two-step confirmation.")
                 color: "#b9d0d9"
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap

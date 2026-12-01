@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, stage3-copilot]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust-daemon:
+    name: Rust Daemon & Core Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: daemon -> target
+      - name: Run Rust test suite
+        working-directory: daemon
+        run: cargo test -p astrad -p jfp-paradox-core -p sentinel -p memory -p dlp -p router
+      - name: Build release astrad binary
+        working-directory: daemon
+        run: cargo build --release -p astrad
+
+  qt-ui:
+    name: Qt 6 Quick UI Build & Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt 6 development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            qmake6 \
+            qt6-base-dev \
+            qt6-declarative-dev \
+            qml6-module-qtquick \
+            qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates \
+            qml6-module-qtquick-window \
+            libgl1-mesa-dev
+      - name: Build astra2 UI
+        working-directory: ui
+        run: sh bin/build
+      - name: Run Qt offscreen tests
+        working-directory: ui
+        run: sh bin/test

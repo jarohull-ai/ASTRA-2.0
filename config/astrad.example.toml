@@ -25,9 +25,10 @@ probe_interval_secs = 5
 [l1]
 enabled = true
 endpoint = "http://127.0.0.1:18434/v1"
-model = "gemma-4-e4b"
-timeout_ms = 15000
+model = "gemma-4-E4B_q4_0-it"
+timeout_ms = 30000
 max_tokens = 512
 temperature = 0.2
-# Optional env var holding bearer token for local OpenAI-compatible server:
+# Optional env var or key file holding bearer token for local OpenAI-compatible server:
 api_key_env = "ASTRA_L1_API_KEY"
+# api_key_file = "/path/to/.api_key"
