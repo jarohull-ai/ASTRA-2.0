@@ -25,8 +25,8 @@ Rectangle {
         : s.state === "degraded" ? "#ffbb66" : accent
 
     radius: 18
-    color: Qt.rgba(0.035, 0.065, 0.085, glass)
-    border.color: Qt.rgba(accent.r, accent.g, accent.b, 0.20)
+    color: Qt.rgba(0.03, 0.05, 0.07, Math.min(0.92, glass * 0.65 + 0.06))
+    border.color: Qt.rgba(1, 1, 1, 0.10)
     border.width: 1
     clip: true
 

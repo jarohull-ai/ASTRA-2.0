@@ -94,8 +94,8 @@ ApplicationWindow {
     Rectangle {
         anchors.fill: parent
         radius: 22
-        color: Qt.rgba(0.018, 0.035, 0.055, daemon.glass)
-        border.color: "#31444d"
+        color: Qt.rgba(0.015, 0.025, 0.038, daemon.glass * 0.72)
+        border.color: Qt.rgba(1, 1, 1, 0.12)
         clip: true
 
         Rectangle {
@@ -465,8 +465,8 @@ ApplicationWindow {
 
                 Slider {
                     Layout.fillWidth: true
-                    from: 0.45
-                    to: 0.98
+                    from: 0.05
+                    to: 0.96
                     value: daemon.glass
                     onMoved: daemon.glass = value
                 }

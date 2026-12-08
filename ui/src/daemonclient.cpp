@@ -48,7 +48,7 @@ DaemonClient::DaemonClient(QObject *parent, const QString &socketPath, const QSt
             ++it;
     }
     m_order.removeDuplicates();
-    m_glass = std::clamp(m_settings.value("glass", 0.83).toDouble(), 0.45, 0.98);
+    m_glass = std::clamp(m_settings.value("glass", 0.42).toDouble(), 0.05, 0.96);
     m_palette = m_settings.value("palette", "omarchy").toString();
 
     m_guard = {
@@ -270,7 +270,7 @@ void DaemonClient::setPaused(bool p) {
 }
 
 void DaemonClient::setGlass(double v) {
-    m_glass = std::clamp(v, 0.45, 0.98);
+    m_glass = std::clamp(v, 0.05, 0.96);
     saveLayout();
 }
 
@@ -299,7 +299,7 @@ void DaemonClient::move(const QString &id, int delta) {
 
 void DaemonClient::reset() {
     m_order = kValidTiles;
-    m_glass = 0.83;
+    m_glass = 0.42;
     m_palette = "omarchy";
     saveLayout();
     reloadTheme();
