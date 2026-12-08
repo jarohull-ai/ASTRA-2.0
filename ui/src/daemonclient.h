@@ -22,6 +22,7 @@ class DaemonClient : public QObject {
     Q_PROPERTY(double glass READ glass WRITE setGlass NOTIFY layoutChanged)
     Q_PROPERTY(QString palette READ palette WRITE setPalette NOTIFY layoutChanged)
     Q_PROPERTY(QVariantMap guard READ guard NOTIFY changed)
+    Q_PROPERTY(QVariantMap runtimeGuard READ runtimeGuard NOTIFY changed)
     Q_PROPERTY(QVariantMap paradox READ paradox NOTIFY changed)
     Q_PROPERTY(QVariantMap l1 READ l1 NOTIFY changed)
     Q_PROPERTY(bool l1Busy READ l1Busy NOTIFY l1Changed)
@@ -47,6 +48,7 @@ public:
     double glass() const { return m_glass; }
     QString palette() const { return m_palette; }
     QVariantMap guard() const { return m_guard; }
+    QVariantMap runtimeGuard() const { return m_runtimeGuard; }
     QVariantMap paradox() const { return m_paradox; }
     QVariantMap l1() const { return m_l1; }
     bool l1Busy() const { return m_l1Busy; }
@@ -73,6 +75,7 @@ public:
     Q_INVOKABLE void confirmAction(const QString &confirmId);
     Q_INVOKABLE void cancelAction(const QString &confirmId);
     Q_INVOKABLE void thawAll();
+    Q_INVOKABLE void cleanRuntime();
     Q_INVOKABLE void setParadoxTarget(const QString &host);
     Q_INVOKABLE void verifyChain();
     Q_INVOKABLE void askL1(const QString &prompt);
@@ -130,6 +133,7 @@ private:
     QVariantList m_cards;
     QMap<QString, QVariantList> m_history;
     QVariantMap m_guard;
+    QVariantMap m_runtimeGuard;
     QVariantMap m_paradox;
     QVariantMap m_l1;
     bool m_l1Busy = false;

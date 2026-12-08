@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 use crate::config::{is_valid_target, AstraConfig};
 use crate::guard_engine::{ActionKind, GuardEngine, GuardSnapshot};
 use crate::paradox_runner::{verify_chain, ParadoxEngine, ParadoxSnapshot};
+use crate::runtime_guard::{clean_runtime_dir, collect_snapshot, RuntimeGuardSnapshot};
 use crate::telemetry::SystemTelemetry;
 
 pub const PROTOCOL_VERSION: u32 = 2;
@@ -40,6 +41,7 @@ pub struct DaemonSnapshot {
     pub system: SystemTelemetry,
     pub guard: GuardSnapshot,
     pub paradox: ParadoxSnapshot,
+    pub runtime_guard: RuntimeGuardSnapshot,
     pub l1: L1Status,
 }
 
@@ -66,6 +68,7 @@ pub enum ClientCommand {
     ConfirmAction { confirm_id: String },
     CancelAction { confirm_id: String },
     ThawAll,
+    CleanRuntime,
     SetParadoxTarget { target: String },
     VerifyChain,
     AskL1 { prompt: String },
@@ -97,6 +100,7 @@ impl SharedState {
         let system = self.system.lock().unwrap().clone();
         let guard = self.guard.lock().unwrap().snapshot();
         let paradox = self.paradox.lock().unwrap().snapshot();
+        let runtime_guard = collect_snapshot();
         DaemonSnapshot {
             kind: "snapshot",
             version: PROTOCOL_VERSION,
@@ -104,6 +108,7 @@ impl SharedState {
             system,
             guard,
             paradox,
+            runtime_guard,
             l1: L1Status {
                 enabled: self.cfg.l1.enabled,
                 endpoint: self.cfg.l1.endpoint.clone(),
@@ -178,6 +183,11 @@ impl SharedState {
                 let count = self.guard.lock().unwrap().thaw_all("manual thaw_all");
                 self.broadcast_snapshot();
                 (Ok(json!({ "thawed": count })), false)
+            }
+            ClientCommand::CleanRuntime => {
+                let result = clean_runtime_dir();
+                self.broadcast_snapshot();
+                (serde_json::to_value(result).map_err(|e| e.to_string()), false)
             }
             ClientCommand::SetParadoxTarget { target } => {
                 if !is_valid_target(&target) {

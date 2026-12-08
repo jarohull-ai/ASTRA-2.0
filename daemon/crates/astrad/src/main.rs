@@ -7,6 +7,7 @@
 mod config;
 mod guard_engine;
 mod paradox_runner;
+mod runtime_guard;
 mod server;
 mod telemetry;
 

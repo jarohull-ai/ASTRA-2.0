@@ -161,6 +161,51 @@ Rectangle {
 
             Item { Layout.fillHeight: true }
 
+            // Native /run/user/$UID tmpfs Runtime Guard
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                property var rg: daemon.runtimeGuard || ({})
+                property int rgPct: rg.used_pct !== undefined ? Number(rg.used_pct) : 0
+                property int rgDeleted: rg.deleted_count !== undefined ? Number(rg.deleted_count) : 0
+                property string rgStatus: rg.status || "GREEN"
+
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 2
+                    color: !panel.connected ? "#6b7683"
+                        : parent.rgStatus === "RED" ? "#ff6b6b"
+                        : parent.rgStatus === "YELLOW" ? "#ffbb66" : "#6be38b"
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: parent.rgDeleted > 0
+                        ? qsTr("tmpfs %1% · %2 leak").arg(parent.rgPct).arg(parent.rgDeleted)
+                        : qsTr("/run/user %1%").arg(parent.rgPct)
+                    color: parent.rgStatus === "RED" ? "#ff6b6b"
+                        : parent.rgStatus === "YELLOW" ? "#ffbb66" : "#a8c7d1"
+                    font.family: "monospace"
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                }
+
+                Button {
+                    enabled: panel.connected
+                    text: qsTr("Clean")
+                    topInset: 0
+                    bottomInset: 0
+                    leftPadding: 8
+                    rightPadding: 8
+                    topPadding: 3
+                    bottomPadding: 3
+                    implicitHeight: 24
+                    font.pixelSize: 10
+                    onClicked: daemon.cleanRuntime()
+                }
+            }
+
             Button {
                 visible: panel.frozenList.length > 0
                 text: qsTr("Thaw all (%1)").arg(panel.frozenList.length)

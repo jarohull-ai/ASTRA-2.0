@@ -234,6 +234,11 @@ void DaemonClient::handleMessage(const QJsonObject &obj) {
         setNotice(res.value("message").toString(tr("Action executed")), false);
     } else if (tag == "thaw_all") {
         setNotice(tr("Resumed %1 frozen process(es)").arg(res.value("thawed").toInteger()), false);
+    } else if (tag == "clean_runtime") {
+        setNotice(tr("Runtime cleaned: freed %1 MB (closed %2 process(es))")
+                      .arg(res.value("freed_mb").toInteger())
+                      .arg(res.value("killed").toInteger()),
+                  false);
     } else if (tag == "set_auto_freeze") {
         const bool enabled = res.value("auto_freeze").toBool();
         setNotice(enabled ? tr("Auto-Freeze ENABLED (SIGSTOP on RED)")
@@ -248,6 +253,8 @@ void DaemonClient::ingestSnapshot(const QJsonObject &snap, bool appendHistory) {
     m_hasSnapshot = true;
     m_lastSystem = snap.value("system").toObject();
     m_guard = snap.value("guard").toObject().toVariantMap();
+    if (snap.contains("runtime_guard"))
+        m_runtimeGuard = snap.value("runtime_guard").toObject().toVariantMap();
     m_paradox = snap.value("paradox").toObject().toVariantMap();
     if (snap.contains("l1"))
         m_l1 = snap.value("l1").toObject().toVariantMap();
@@ -345,6 +352,10 @@ void DaemonClient::cancelAction(const QString &confirmId) {
 
 void DaemonClient::thawAll() {
     sendCommand("thaw_all", {{"cmd", "thaw_all"}});
+}
+
+void DaemonClient::cleanRuntime() {
+    sendCommand("clean_runtime", {{"cmd", "clean_runtime"}});
 }
 
 void DaemonClient::setParadoxTarget(const QString &host) {
