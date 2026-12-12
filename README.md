@@ -146,6 +146,11 @@ cargo test -p astrad -p jfp-paradox-core -p sentinel -p memory -p dlp -p router
 cargo build --release -p astrad
 ```
 
+**NVIDIA VRAM:** the default build reads VRAM from DRM sysfs, which on hybrid laptops (AMD iGPU + NVIDIA dGPU) can select the iGPU. To read the NVIDIA card via NVML, build with the `nvidia` feature:
+```bash
+cargo build --release -p astrad --features nvidia
+```
+
 ### 2. Build & test the Qt Quick console (`astra2`)
 ```bash
 cd ui
