@@ -9,6 +9,11 @@ description = "ASTRA 2.0 unified background daemon combining SEED-SAC guard and 
 name = "astrad"
 path = "src/main.rs"
 
+[features]
+# Read VRAM from the first NVIDIA GPU via NVML instead of DRM sysfs.
+# Build with: cargo build --release -p astrad --features nvidia
+nvidia = ["sentinel/nvidia"]
+
 [dependencies]
 sentinel = { path = "../sentinel" }
 memory = { path = "../memory" }

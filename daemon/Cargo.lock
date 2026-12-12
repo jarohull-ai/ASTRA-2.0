@@ -137,6 +137,7 @@ dependencies = [
  "chrono",
  "dlp",
  "jfp-paradox-core",
+ "libc",
  "memory",
  "nix",
  "router",
